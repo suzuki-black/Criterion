@@ -146,6 +146,7 @@ engine sideways.
 | Move | Arrow keys | Stick |
 | A — fire (hold for auto-fire) | Space / Z | Trigger 1 |
 | B — take the ∞ gauge node | X / M | Trigger 2 |
+| Pause / resume (during play) | F1 | — |
 
 **Hidden settings menu.** On the title screen, press ↑↑↓↓←→←→ followed by keyboard **B**, **A**.
 - It offers invincibility, the starting stage, a BGM / SE / PCM test and a VDP monitor.
@@ -358,6 +359,7 @@ uses no names, characters, graphics, music or sound from other games.
 | 移動 | カーソルキー | 方向 |
 | A: ショット（押しっぱなしで連射） | スペース / Z | トリガ 1 |
 | B: ∞ゲージのノードを確定 | X / M | トリガ 2 |
+| 一時停止 / 再開（遊んでいる間） | F1 | — |
 
 **隠しの設定.** タイトルで ↑↑↓↓←→←→ に続けてキーボードの **B**、**A** を押すと入れます。
 - 無敵・始める面・BGM / 効果音 / PCM の試聴・VDP モニターがあります。

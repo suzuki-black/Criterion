@@ -150,6 +150,7 @@ static const SfxDef sfx_tab[SFX_COUNT] = {
     { 120, 10, 15, 4, 52, 3, 24, 6 },         /* DIE */
     { 0, 0, 12, 1, 2, 2, 1, 1 },              /* TICK: 時計 */
     { 900, 0, 10, 2, 8, 1, 0, 2 },            /* DENY */
+    { 160, -40, 14, 3, 9, 1, 0, 7 },          /* PAUSE: 止めた・再開の受付(高く上がる短い音。いちばん強い) */
 };
 u8 sfx_c9(void);                              /* snd.c: BGM の C の状態(bit0 = 使う、bit1 = ノイズ) */
 static u8 sfx_id, sfx_v, sfx_vt;

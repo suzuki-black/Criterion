@@ -19,7 +19,7 @@
 
 /* 効果音(PSG C) */
 enum { SFX_SHOT = 1, SFX_HIT, SFX_KILL, SFX_BOOM, SFX_ITEM, SFX_SHARD, SFX_CONFIRM, SFX_LIMIT, SFX_DIE,
-       SFX_TICK, SFX_DENY, SFX_COUNT };
+       SFX_TICK, SFX_DENY, SFX_PAUSE, SFX_COUNT };
 
 void pcmx_service(void);      /* PCM 方式 B の送出口(鳴っていなければすぐ帰る。重いループに置く) */
 extern u8  g_opll;            /* 1 = MSX-MUSIC がある(turboR は内蔵) */

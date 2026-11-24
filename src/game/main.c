@@ -68,6 +68,7 @@ u8  g_hud_on;
    飛ばす(続けては飛ばさない = ゲームの進みは最低 30fps)。スクロール・ラスター・自機の操作は毎フレーム */
 u8 g_slow;
 static u8 slow_next;
+static u8 pause_req;             /* F1 が押された(止められる所まで持ち越す) */
 u16 g_frame_t0;                    /* このフレームの始まり(S1990 タイマ。stage.c も残り時間に使う) */
 /* フレームの残りを決まった時刻まで使い切る書き込み(6 面の砂時計・5 面の接近)が使った時間(タイマのカウント)。
    ★それを「重かった」に数えると、次のフレームで敵とスプライトを止め、砂時計の間は 30fps 前後、接近は 4 フレームに 3 回止まった
@@ -217,6 +218,40 @@ static void wait_vram_window(void) {
     frame_begin();
 }
 
+/* スプライトを全部置き直す(t: 0 = ふつう、1.. = 一時停止の何フレーム目 + 1。「PAUSE」を先に置いて G_MISC の枠を取る) */
+static void draw_all(u8 t) {
+    spr_voff = (u8)(g_vscroll + g_roll);   /* スプライトの Y はプレイエリアの R#23 を足して表へ(ロールは画面だけ) */
+    spr_begin();
+    if (t) pause_draw((u8)(t - 1));
+    if (g_phase <= PH_TITLE) title_draw();
+    else { if (g_phase == PH_SORTIE) title_draw(); player_draw(); if (g_infx_mode) infx_draw(); if (g_ovl_ready && g_ovl >= OVL_S1) ovl_draw(); enemy_draw(); if (g_lb) lb_draw(); player_weap_draw(); hud_sprites(); }   /* ∞ は G_MISC の 4 枠を先に取る */
+    if (g_phase <= PH_TITLE && g_infx_mode) infx_draw();
+}
+
+/* 一時停止(F1。2026-11-24): 論理・VRAM の仕事(列・GHOST・オーバレイ・HUD)を止め、曲とラスターとスプライトだけ回す。もう一度 F1 で再開。
+   画面の真ん中に「PAUSE」を点滅(第 4 バンクの pause.c。スプライトの絵を借りて返す)。止めた・再開で受付の音。
+   ★フレームの待ちは止めている間も毎フレーム回すので、再開しても遅れには数えない。★VRAM は窓(wait_vram_window)の後に書く(6 面の分割) */
+static void pause_run(void) {
+    u8 t = 0, out = 0;
+    sfx(SFX_PAUSE);
+    for (;;) {
+        frame_sync(1);
+        g_frame_t0 = sys_timer();
+        mark_f0 = g_ras_mark;
+        music_frame(0); pcmx_service(); snd_frame(); pcmx_service();
+        pcm_keep();
+        input_read();
+        if (g_in_edge & IN_F1) { out = 1; sfx(SFX_PAUSE); }
+        draw_all(out ? 0 : (u8)(++t | 0x80));     /* 0x80: 0 にならない(点滅は下の 7 ビット) */
+        wait_vram_window();
+        if (t == 1) pause_set(1);
+        spr_end();
+        if (out) { pause_set(0); break; }
+        if (g_phase <= PH_SORTIE) title_build(); else stage_build();
+    }
+    if (g_phase <= PH_SORTIE) title_build(); else stage_build();
+}
+
 /* ページ 0 のコード(CODE0、0x0100〜)の長さ = リンカが決める l__CODE0 */
 static u16 code0_len(void) __naked {
     __asm
@@ -322,6 +357,12 @@ void main(void) {
             if (g_in || demo_t >= 3000) { g_demo = 0; demo_end = 1; g_after_over = AO_DEMO; g_start_stage = g_demo_save; }   /* デモの後はランキング */
             else demo_input();
         }
+        /* 一時停止: 遊んでいる間と出撃・面のつなぎだけ。面のコードを読んでいる間は読み終えてから止める(頼みを持ち越す) */
+        if (g_in_edge & IN_F1) pause_req = 1;
+        if (pause_req) {
+            if (g_demo || demo_end || state != ST_PLAY || g_phase < PH_SORTIE || g_ovl == OVL_ENDING) pause_req = 0;
+            else if (g_phase == PH_SORTIE || g_ovl_ready) { pause_req = 0; pause_run(); }
+        }
         ph = g_phase;
         if (ph <= PH_SORTIE) title_update();
         if (state == ST_OVER) g_scroll_speed = over_spd;          /* ゲームオーバー: 面の進行に関わらず慣性で止まる */
@@ -394,13 +435,7 @@ void main(void) {
         if (g_phase >= PH_AIR) fps_frame((u8)((g_slow && !spr_force) || g_frame_late != late0));   /* スプライトだけ描くフレームも描き直し */
 #endif
         MON(9);
-        if (!g_slow || spr_force) {
-            spr_voff = (u8)(g_vscroll + g_roll);   /* スプライトの Y はプレイエリアの R#23 を足して表へ(ロールは画面だけ) */
-            spr_begin();
-            if (g_phase <= PH_TITLE) title_draw();
-            else { if (g_phase == PH_SORTIE) title_draw(); player_draw(); if (g_infx_mode) infx_draw(); if (g_ovl_ready && g_ovl >= OVL_S1) ovl_draw(); enemy_draw(); if (g_lb) lb_draw(); player_weap_draw(); hud_sprites(); }   /* ∞ は G_MISC の 4 枠を先に取る */
-            if (g_phase <= PH_TITLE && g_infx_mode) infx_draw();
-        }
+        if (!g_slow || spr_force) draw_all(0);
         wait_vram_window();              /* ここから先は VRAM を書く */
         MON(13);
         /* ★CPU で VRAM を書く仕事(属性表・HUD の文字)を先に、VDP のコマンドを出す仕事(stage_vram)を後に。
