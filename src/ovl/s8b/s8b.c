@@ -230,6 +230,8 @@ static void rod_update(void) {
     if (!(t & 3)) ang++;
     rcs = g_sin64[(u8)(ang + 16) & 63]; rsn = g_sin64[ang & 63];
     rlen = (s16)(40 + ((g_sin64[(u8)(t >> 2) & 63] + 128) >> 2) + ((g_sin64[(u8)(t >> 2) & 63] + 128) >> 3));   /* 40..136: 遠ざかり、近づく */
+    if (rlen > 110) rlen = 110;                               /* ★伸びきると、長さと角度の組み合わせ(第 1 形態にかかった時間で決まる)しだいで、
+                                                                 止まって安全なのが画面の隅の 7 ドットだけになった。110 で止め、隅を必ず空ける(2026-11-28) */
     px = (s16)((PX(g_pl.x) + 8 - CX) >> 1); py = (s16)((PX(g_pl.y) + 8 - CY) >> 1);
     along = (s16)(px * rcs + py * rsn); cross = (s16)(px * rsn - py * rcs);
     if (g_pl.alive && along > -(rlen >> 1) * 127 && along < (rlen >> 1) * 127 && cross > -3 * 127 && cross < 3 * 127) player_hit();

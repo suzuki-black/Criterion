@@ -520,12 +520,17 @@ static void hg_vram(void) {        /* コマが替わったら見えない方へ
 #define GN_R  220                  /* 長針(200 ドット超。画面の端で切って描く。当たりの計算は 16 ビットに収まる) */
 #define GN_Y0 (SPLIT_H + 2)        /* 針を描く上下の限り(SCREEN12 の帯と床を避ける) */
 #define GN_Y1 175
+#define GN_H0 40                   /* 長針の当たる部分(濃い影)の根元からの距離。★針を 220 ドットにして画面の中央を軸にしたら、自機の動ける所を
+                                      全部なでて 1 周ごとに必ず当たった(無敵で流す検証では見えず、魅せる自動操縦の探索で見つけた。2026-11-28)。
+                                      軸の近く(< 40)と画面の端(> 110)は薄い影で当たらない */
+#define GN_H1 110
 static u16 gn_a[2];                /* 角度(8.8、上位 = 64 で一周)。[1] は再校正版の短針 */
 static s16 gn_spd;
 static u16 gn_turn;                /* 今の周で回った量 */
 static u8  gn_lap, gn_nh;
 static s8  gn_cs[2], gn_sn[2];     /* 今の向き(×127) */
 static const u8 gn_len[2] = { GN_R, 64 };
+static const s16 gn_hit0[2] = { (GN_H0 / 2) * 127, 0 }, gn_hit1[2] = { (GN_H1 / 2) * 127, 32 * 127 };   /* 当たる範囲(座標は半分 × 127) */
 static s16 old_x[6], old_y[6], old_dx[6], old_dy[6];
 static u8  old_n;
 void b6_boss_start(void) {
@@ -562,7 +567,7 @@ static void gn_update(void) {
         s16 along, cross;
         gn_cs[h] = sin_i((u16)(gn_a[h] + 0x1000u)); gn_sn[h] = sin_i(gn_a[h]);
         along = (s16)(px * gn_cs[h] + py * gn_sn[h]); cross = (s16)(px * gn_sn[h] - py * gn_cs[h]);
-        if (g_pl.alive && along > 0 && along < (s16)(gn_len[h] >> 1) * 127 && cross > -3 * 127 && cross < 3 * 127) player_hit();
+        if (g_pl.alive && along > gn_hit0[h] && along < gn_hit1[h] && cross > -3 * 127 && cross < 3 * 127) player_hit();
     }
     /* 根元: 弱点。針の向きへ撃つ */
     g_boss_aim = GN_CY;
@@ -578,21 +583,28 @@ static u8 gn_inside(s16 r, s8 cs, s8 sn) {
     s16 x = (s16)(GN_CX + ((r * cs) >> 7)), y = (s16)(GN_CY + ((r * sn) >> 7));
     return (u8)(x >= 0 && x <= 255 && y >= GN_Y0 && y <= GN_Y1);
 }
-static void gn_hand(u8 h) {        /* 針 h を平行線で(長針 2 本・短針 3 本。画面の中で切る)。★長針を 220 ドットにして 3 本のままだと、
+static void gn_hand(u8 h) {        /* 針 h を平行線で(画面の中で切る)。長針: 真ん中の 1 本は全体(薄い影、当たらない)、両脇の 2 本は当たる部分
+                                      (GN_H0..GN_H1、濃い影)だけ。短針: 3 本とも全体(全体が当たる)。★長針を 220 ドットにして 3 本のままだと、
                                       試験 6(長針と短針)で LINE の命令が増えて 1 周の遅れが上限を超えた */
     u8 k;
     s8 cs = gn_cs[h], sn = gn_sn[h];
-    s16 lo = 0, hi = gn_len[h], ex, ey;
+    s16 lo = 0, hi = gn_len[h], ex, ey, bx = 0, by = 0, fx, fy;
     while (hi - lo > 1) { s16 m = (s16)((lo + hi) >> 1); if (gn_inside(m, cs, sn)) lo = m; else hi = m; }
     ex = (s16)((lo * cs) >> 7); ey = (s16)((lo * sn) >> 7);
-    for (k = h ? 0 : 1; k < 3; k++) {
+    fx = ex; fy = ey;
+    if (!h) {
+        bx = (s16)((cs * 5) >> 4); by = (s16)((sn * 5) >> 4);          /* 40 / 128 */
+        if (lo > GN_H1) { fx = (s16)((cs * 55) >> 6); fy = (s16)((sn * 55) >> 6); }   /* 110 / 128 */
+    }
+    for (k = 0; k < 3; k++) {
         s8 o = (s8)(k - 1);
-        s16 x0 = GN_CX, y0 = GN_CY;
+        s16 x0 = GN_CX, y0 = GN_CY, dx = ex, dy = ey;
+        u8 c = h ? 13 : 7;                                    /* ★濃い影は明るい色 7(色 2 は紺の空にほぼ溶けた) */
+        if (!h) { if (!o) c = 14; else { x0 += bx; y0 += by; dx = (s16)(fx - bx); dy = (s16)(fy - by); if (lo <= GN_H0) continue; } }
         if ((cs < 0 ? -cs : cs) > (sn < 0 ? -sn : sn)) y0 += o; else x0 += o;
-        if (y0 + ey < GN_Y0 || y0 + ey > GN_Y1 || x0 + ex < 0 || x0 + ex > 255) continue;
-        gq_line((u16)x0, (u16)(y0 + 68), ex, ey, h ? 13 : 7);     /* リングの行 = 画面の行 + 68(ページ 0)。★長針は明るい色 7(色 2 は
-                                                                     紺の空にほぼ溶けて、触れると死ぬ針が見えなかった) */
-        old_x[old_n] = x0; old_y[old_n] = y0; old_dx[old_n] = ex; old_dy[old_n] = ey; old_n++;
+        if (y0 + dy < GN_Y0 || y0 + dy > GN_Y1 || x0 + dx < 0 || x0 + dx > 255) continue;
+        gq_line((u16)x0, (u16)(y0 + 68), dx, dy, c);          /* リングの行 = 画面の行 + 68(ページ 0) */
+        old_x[old_n] = x0; old_y[old_n] = y0; old_dx[old_n] = dx; old_dy[old_n] = dy; old_n++;
     }
 }
 static void gn_vram(void) {        /* 2 フレームに 1 回(針が 2 本なら 4 フレーム): 前の針を空の色で消し、今の針を描き、根元を描き直す */
