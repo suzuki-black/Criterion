@@ -46,7 +46,7 @@ typedef struct {
     u8  fire_cd;        /* 次のショットまで */
     u8  dead_t;         /* やられてから復活までのフレーム */
     u8  lives;
-    u16 score;          /* 10 点単位(表示で 0 を 1 つ足す) */
+    u32 score;          /* 10 点単位(表示で 0 を 1 つ足す)。上限 999999(9,999,990 点) */
 } Player;
 extern Player g_pl;
 
@@ -240,10 +240,10 @@ enum { AO_BOOT, AO_OVER, AO_DEMO, AO_LOOP };   /* AO_LOOP: エンディングか
 extern u8 g_demo_k, g_demo_save;    /* デモの持ち回りと、面セレクトの元の値(main.c) */
 extern u8 g_reload;                 /* 1 = タイトルの素材を読み直して g_after_over の場面へ(main.c) */
 extern u8 g_after_over;             /* AO_OVER: ゲームオーバー(ネームエントリー → 巻き戻し)、AO_DEMO: デモの終わり(ランキング) */
-extern u16 g_last_score;            /* ゲームオーバーの得点(10 点単位) */
+extern u32 g_last_score;            /* ゲームオーバーの得点(10 点単位) */
 #define RANK_N 10
 extern u8 g_rank_nm[RANK_N][3];
-extern u16 g_rank_sc[RANK_N];       /* 10 点単位 */
+extern u32 g_rank_sc[RANK_N];       /* 10 点単位 */
 extern u8 g_rank_ok;                /* 0x5A = 表を作った */
 extern u8 g_title_mode;             /* タイトルの中の場面(選曲が見る。1 = ネームエントリー) */
 extern u8 g_vdp_mon;                /* 隠しコンフィグの VDP MONITOR: 外枠の色で 1 フレームの時間の使い方を見せる */

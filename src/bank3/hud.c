@@ -15,7 +15,7 @@
 #define TX 136                       /* 右側の文字の左端 */
 #define GX 8                         /* ゲージの絵の左端(左 8 ドットは MSK で隠れる) */
 
-static u16 shown_score;
+static u32 shown_score;
 static u8  shown_lives, shown_node, shown_lv, shown_armed;
 
 static const char *const node_name[N_STEPS] = {
@@ -64,7 +64,7 @@ static u8 init_stage;
 
 void hud_init(void) {
     vdp_hmmv(0, 512 + HUD_VROW - 1, 256, 25, 0x00);         /* ページ 2 の HUD の行(HUD_R23 で上の 1 行も見える) */
-    shown_score = 0xFFFF; shown_lives = 0xFF; shown_node = 0xFF; shown_lv = 0xFF; shown_armed = 0xFF;
+    shown_score = 0xFFFFFFFFul; shown_lives = 0xFF; shown_node = 0xFF; shown_lv = 0xFF; shown_armed = 0xFF;
 #ifdef FPS_MON
     shown_fps = 0xFF; shown_stall = 0xFF;
 #endif
@@ -85,7 +85,7 @@ static void init_step(void) {
         }
     } else if (init_stage == INIT_TEXT) {
         font_text(HUD_PAGE, TX, HUD_ROW0, 14, 0, "SC");
-        font_text(HUD_PAGE, (u8)(TX + 64), HUD_ROW0, 15, 0, "0");       /* スコアは 10 点単位なので末尾の 0 は固定 */
+        font_text(HUD_PAGE, (u8)(TX + 72), HUD_ROW0, 15, 0, "0");       /* スコアは 10 点単位なので末尾の 0 は固定 */
     } else {
         font_text(HUD_PAGE, TX, HUD_ROW1, 14, 0, "SHIP");
     }
@@ -109,7 +109,7 @@ static void jobs_run(u8 rows) {
             if (!t->seg && c) t->seg = SEG_W; else { t->seg = 0; t->row++; }
             if (j == J_SCORE && t->row == 8)                  /* 書き上がったら 1 回で表示の行へ */
             {
-                gq_hmmm((u16)(TX + 24), 512u + SCORE_WORK, (u16)(TX + 24), 512u + HUD_ROW0, 40, 8);
+                gq_hmmm((u16)(TX + 24), 512u + SCORE_WORK, (u16)(TX + 24), 512u + HUD_ROW0, 48, 8);
                 if (g_phase < PH_AIR) gq_pump(0);             /* 待ち行列を回すのは空中戦から(出撃の間はここで出す) */
             }
             rows--; pcmx_service();                           /* ★1 回ごとに PCM の送出口(M7) */
@@ -123,6 +123,14 @@ static void num_str(char *buf, u16 v, u8 digits) {
     for (i = digits; i > 0; i--) { buf[i - 1] = (char)('0' + v % 10u); v /= 10u; }
 }
 
+/* 得点(10 点単位、999999 まで)を 6 桁に。★割り算(ライブラリ)を使わず引き算で(第 3 バンクからページ 2 を呼べない) */
+static const u32 p10[6] = { 100000ul, 10000ul, 1000ul, 100ul, 10ul, 1ul };
+static void score_str(char *buf, u32 v) {
+    u8 i;
+    for (i = 0; i < 6; i++) { char c = '0'; while (v >= p10[i]) { v -= p10[i]; c++; } buf[i] = c; }
+    buf[6] = 0;
+}
+
 /* 変わった項目を待ち行列へ入れ、1 フレームに rows 行ずつ書く */
 void hud_update(u8 rows) {
     u8 node = g_gauge.cursor;
@@ -134,8 +142,8 @@ void hud_update(u8 rows) {
        入ると上の 2 行だけを書き続け、数字が新旧混ざったまま 1 フレームに 2 行の仕事が続いた。8 面の第 2 形態で遅れた) */
     if (g_pl.score != shown_score && job[J_SCORE].row >= 8) {
         shown_score = g_pl.score;
-        num_str(buf, g_pl.score, 5);
-        job_set(J_SCORE, (u8)(TX + 24), SCORE_WORK, 15, buf, 5);
+        score_str(buf, g_pl.score);
+        job_set(J_SCORE, (u8)(TX + 24), SCORE_WORK, 15, buf, 6);
     }
     if (g_pl.lives != shown_lives) {
         shown_lives = g_pl.lives;

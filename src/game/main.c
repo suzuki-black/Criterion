@@ -171,9 +171,9 @@ static u8 col_now, col_done, cc_lo, cc_hi, cc_step;   /* スプライトの色�
 #define COL_DEADLINE (150u * 16u)  /* これを過ぎていたらスプライトの色表の書き込みを次のフレームへ */
 u8 g_after_over, g_title_mode, g_rank_ok, g_vdp_mon, g_reload;
 #define MON(c) do { if (g_vdp_mon) vdp_wreg(7, (c)); } while (0)   /* VDP MONITOR: 外枠 = 論理 12・スプライト 9・VRAM 13・待ち 0(割込みの間は 15) */
-u16 g_last_score;
+u32 g_last_score;
 u8 g_rank_nm[RANK_N][3];
-u16 g_rank_sc[RANK_N];
+u32 g_rank_sc[RANK_N];
 
 void game_start(void) {
     player_init();

@@ -40,7 +40,8 @@ u8 rnd8(void) {
     return (u8)s;
 }
 
-void score_add(u16 v10) { g_pl.score += v10; }
+/* ★得点は 32 ビット(16 ビットの間は 1 周で 655350 点を越え、8 面で 0 点に戻った)。表示の 7 桁の上限で止める */
+void score_add(u16 v10) { g_pl.score += v10; if (g_pl.score > 999999ul) g_pl.score = 999999ul; }
 
 void fx_spawn(s16 x, s16 y) {
     u8 i, n = 0, f = 0xFF;

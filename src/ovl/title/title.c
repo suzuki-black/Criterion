@@ -353,16 +353,17 @@ static void rank_init(void) {
     if (g_rank_ok == 0x5A) return;
     for (i = 0; i < RANK_N; i++) {
         g_rank_nm[i][0] = dn[i * 3]; g_rank_nm[i][1] = dn[i * 3 + 1]; g_rank_nm[i][2] = dn[i * 3 + 2];
-        g_rank_sc[i] = (u16)(5000 - i * 450);
+        g_rank_sc[i] = (u32)(5000 - i * 450);
     }
     g_rank_ok = 0x5A;
 }
 
-/* 得点(10 点単位)を 6 桁に */
-static void score6(char *d, u16 v) {
+/* 得点(10 点単位)を 7 桁に。★割り算を使わず引き算で(オーバレイで s32 の / % を使わない) */
+static void score7(char *d, u32 v) {
+    static const u32 p10[6] = { 100000ul, 10000ul, 1000ul, 100ul, 10ul, 1ul };
     u8 i;
-    for (i = 5; i > 0; i--) { d[i - 1] = (char)('0' + v % 10); v /= 10; }
-    d[5] = '0';
+    for (i = 0; i < 6; i++) { char c = '0'; while (v >= p10[i]) { v -= p10[i]; c++; } d[i] = c; }
+    d[6] = '0';
 }
 
 static u16 dial_target(void) { return (u16)((sel * 16u - 124u) & 511u); }
@@ -469,7 +470,7 @@ static void scene_vram(void) {
         if (j == 8) { font_text(2, 68, (u8)(NM_DIAL + 24), 15, 0, "ENTER YOUR NAME"); return; }
         if (j == 6) {
             sc_buf[0] = 'S'; sc_buf[1] = 'C'; sc_buf[2] = 'O'; sc_buf[3] = 'R'; sc_buf[4] = 'E'; sc_buf[5] = ' '; sc_buf[6] = ' ';
-            score6(sc_buf + 7, g_last_score); sc_buf[13] = 0;
+            score7(sc_buf + 7, g_last_score); sc_buf[14] = 0;
             font_text(2, 76, (u8)(NM_DIAL + 38), 14, 0, sc_buf); return;
         }
         if (j == 7) { font_text(HUD_PAGE, 48, HUD_ROW1, 11, 0, "  SPACE SET  B BACK "); return; }
@@ -479,7 +480,7 @@ static void scene_vram(void) {
             sc_buf[0] = k == 9 ? '1' : ' '; sc_buf[1] = (char)('0' + (k == 9 ? 0 : k + 1)); sc_buf[2] = ' '; sc_buf[3] = ' ';
             sc_buf[4] = g_rank_nm[k][0]; sc_buf[5] = g_rank_nm[k][1]; sc_buf[6] = g_rank_nm[k][2];
             sc_buf[7] = ' '; sc_buf[8] = ' ';
-            score6(sc_buf + 9, g_rank_sc[k]); sc_buf[15] = 0;
+            score7(sc_buf + 9, g_rank_sc[k]); sc_buf[16] = 0;
             font_text(2, 68, (u8)(128 + k * 8), k ? (k < 3 ? 11 : 15) : 9, 0, sc_buf);
             return;
         }
