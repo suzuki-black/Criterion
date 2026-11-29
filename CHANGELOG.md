@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 - F1 で一時停止（遊んでいる間・出撃・面のつなぎ。画面の真ん中に PAUSE が点滅し、止めた・再開で受付の音。曲は鳴り続ける）。
 
@@ -162,5 +164,6 @@
 - タイトルの素材の読み込みがスプライトの表まで消し、上の帯の敵が黒く点滅していた。
 - スプライトの絵の表が取り込んだファイルごとに複製されていた（4.8KB）。
 
-[Unreleased]: https://github.com/suzuki-black/Criterion/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/suzuki-black/Criterion/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/suzuki-black/Criterion/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/suzuki-black/Criterion/releases/tag/v0.1.0
