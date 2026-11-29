@@ -60,7 +60,6 @@ static void lights(void) {
 static s16 gap_top(u8 i) { return (s16)(94 - GAP_H / 2 + ((g_sin64[(u8)(bulk_ph + i * 8) & 63] * 48) >> 7)); }   /* 通り道 16..171。★隣の隔壁との位相の差は 8(21 では
                                                                  すき間が 80 ドットも跳び、高速では追いつけなかった) */
 static s16 bulk_sx(u8 i) { return (s16)((g_w0 + s3_bulk[i]) * 8u - g_wx); }
-static u8 bulk_at(u16 c) { u8 i; for (i = 0; i < S3_NBULK; i++) if (s3_bulk[i] == c) return i; return 0xFF; }
 
 static void set_streak(u8 on) {
     u8 i;
@@ -131,16 +130,28 @@ static void terrain(void) {
         k = g_map[c];
         if (s3_ymin[k] > lo) lo = s3_ymin[k];
         if (s3_ymax[k] < hi) hi = s3_ymax[k];
-        {   /* 隔壁の柱: その時のすき間 */
-            u8 b = bulk_at(c);
-            if (b != 0xFF && (g_sec == SEC3_ACCEL || g_sec == SEC3_REV || g_sec == SEC3_TOP)) {
-                s16 t = gap_top(b);
+    }
+    lo -= g_scam; hi -= g_scam;
+    /* 隔壁の柱(画面の x の sx..sx+7): すき間の中にいれば、すき間の上下を限りにする。★すき間の外から柱に触れたら、柱の手前へ
+       押し戻す(前はすき間の中へ引き込んでいて、柱をすり抜けたように見えた。指摘「すり抜けられるなら何のためにあるの」)。
+       画面の端まで押されたら挟まれてやられる */
+    if (g_pl.alive && (g_sec == SEC3_ACCEL || g_sec == SEC3_REV || g_sec == SEC3_TOP)) {
+        u8 b;
+        s16 px = PX(g_pl.x), py = PX(g_pl.y);
+        for (b = 0; b < S3_NBULK; b++) {
+            s16 sx = bulk_sx(b), t;
+            if (sx + 8 <= px || sx >= px + 16) continue;
+            t = (s16)(gap_top(b) - g_scam);
+            if (py >= t && py <= t + GAP_H - 16) {
                 if (t > lo) lo = t;
                 if (t + GAP_H - 16 < hi) hi = (s16)(t + GAP_H - 16);
+            } else {
+                px = sx + 4 >= px + 8 ? (s16)(sx - 16) : (s16)(sx + 8);   /* 柱が右なら左へ、左なら右へ */
+                if (px < 8 || px > 232) { player_hit(); return; }
+                g_pl.x = FX(px);
             }
         }
     }
-    lo -= g_scam; hi -= g_scam;
     if (hi < lo) hi = lo;                                     /* 閉じた隔壁: 押し戻される(上下には動けない) */
     g_pl_ymin = lo < 0 ? 0 : lo;
     g_pl_ymax = hi > PLAY_H - 16 ? PLAY_H - 16 : hi;
